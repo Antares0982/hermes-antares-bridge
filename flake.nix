@@ -3,19 +3,28 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
-      in
-      {
-        devShells.default = pkgs.mkShell {
+  outputs = { self, nixpkgs }:
+    let
+      forAllSystems = function:
+        nixpkgs.lib.genAttrs
+          [
+            "x86_64-linux"
+            "aarch64-linux"
+            "x86_64-darwin"
+            "aarch64-darwin"
+          ]
+          (system:
+            function (import nixpkgs { inherit system; })
+          );
+    in
+    {
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
           name = "hermes-antares-bridge-dev";
           packages = [
-            (pkgs.python311.withPackages (ps: [
+            (pkgs.python312.withPackages (ps: [
               ps.aio-pika
             ]))
           ];
@@ -24,8 +33,10 @@
             echo "Python: $(python --version)"
           '';
         };
+      });
 
-        packages.default = pkgs.callPackage ./package.nix { };
-      }
-    );
+      packages = forAllSystems (pkgs: {
+        default = pkgs.callPackage ./package.nix { };
+      });
+    };
 }
